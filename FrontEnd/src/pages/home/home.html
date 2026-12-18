@@ -25,11 +25,11 @@
 </header>
 
 <main id="top">
-  <!-- 1. Héros : les mots, puis l'illustration d'une rue de Dakar avec sa pharmacie de garde -->
-  <section class="hero hero--split pm-hero" data-enter aria-labelledby="hero-h">
+  <!-- 1. Héros : une grande scène de rue à Dakar, de jour ou de nuit (interrupteur soleil / lune), les mots sur le ciel -->
+  <section class="hero pm-hero" data-enter aria-labelledby="hero-h" [attr.data-night]="night()">
     <div class="wrap">
-      <div class="hero-text grid hero__grid">
-        <div class="hero__text span-5">
+      <div class="hero-text pm-hero__text">
+        <div class="hero__text">
           <p class="pm-eyebrow">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 6v2.5M5.2 9.2l1.7 1.7M18.8 9.2l-1.7 1.7M2.5 14.5H5M19 14.5h2.5" /></svg>
             Pharmacies du Sénégal, jour et nuit
@@ -46,21 +46,29 @@
             ></a>
             <a class="btn btn--secondary" href="/carte?garde=1">Voir les gardes</a>
           </div>
-        </div>
-
-        <div class="hero__media span-6 start-7 pm-hero__media">
-          <img
-            [ngSrc]="images.street"
-            width="896"
-            height="1120"
-            priority
-            alt="Une rue de Dakar au coucher du soleil : un homme âgé consulte la carte sur son téléphone, une mère et son enfant marchent vers une pharmacie à la croix verte allumée, où attend une pharmacienne"
-          />
-          <span class="pm-pin pm-pin--duty" aria-hidden="true"><i></i>De garde jusqu’à 8 h</span>
-          <span class="pm-pin pm-pin--walk" aria-hidden="true"><i></i>350 m à pied</span>
+          <div class="pm-tools">
+            <button class="pm-mode" type="button" role="switch" aria-label="Mode nuit" [attr.aria-checked]="night()" (click)="toggleNight()">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></svg>
+            </button>
+            <span class="pm-place"><span class="pm-flag" aria-hidden="true"><i></i><i></i><i></i></span>Sénégal</span>
+          </div>
         </div>
       </div>
+      <div class="pm-pins" aria-hidden="true">
+        <span class="pm-pin pm-pin--duty"><i></i>De garde jusqu’à 8 h</span>
+        <span class="pm-pin pm-pin--walk"><i></i>350 m à pied</span>
+      </div>
     </div>
+
+    <img
+      class="pm-bg pm-bg--day"
+      [ngSrc]="images.street"
+      width="896"
+      height="1120"
+      priority
+      alt="Une rue de Dakar au coucher du soleil : un homme âgé consulte la carte sur son téléphone, une mère et son enfant marchent vers une pharmacie à la croix verte allumée, où attend une pharmacienne"
+    />
   </section>
 
   <!-- 2. Pour qui : trois personnes, trois moments -->
@@ -168,9 +176,9 @@
           <img
             class="frame__img"
             [ngSrc]="images.pharmacist"
-            width="896"
-            height="1120"
-            alt="Pharmacienne en blouse blanche, smartphone en main, devant les rayons de son officine"
+            width="448"
+            height="560"
+            alt="La nuit, une pharmacienne attend dans son officine de garde, éclairée sous la croix verte, tandis qu’une mère et son enfant arrivent"
           />
         </div>
       </div>
@@ -220,12 +228,12 @@
           <p class="footer__lede">La carte des pharmacies ouvertes et de garde au Sénégal.</p>
         </div>
         <div class="span-2 start-9 footer__col"><h3>Patients</h3><ul><li><a href="#pour-qui">Pour qui</a></li><li><a href="#application">Application</a></li></ul></div>
-        <div class="span-2 start-11 footer__col"><h3>Pharmacies</h3><ul><li><a href="#pharmaciens">Pharmaciens</a></li><li><a href="#questions">Questions</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Pharmacies</h3><ul><li><a href="#pharmaciens">Pharmaciens</a></li><li><a href="#questions">Questions</a></li></ul></div>
       </div>
       <div class="footer__legal">
         <span>&copy; {{ year }} PharMaps</span>
         <div class="socials"></div>
-        <span class="credits">Illustration et photographie générées par IA (Seedream 5.5)</span>
+        <span class="credits">Illustrations générées par IA (Seedream 5.5)</span>
       </div>
     </div>
   </div>

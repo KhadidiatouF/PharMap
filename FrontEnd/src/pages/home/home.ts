@@ -1,5 +1,5 @@
 import { NgOptimizedImage } from '@angular/common';
-import { Component, ViewEncapsulation, afterNextRender, inject } from '@angular/core';
+import { Component, ViewEncapsulation, afterNextRender, inject, signal } from '@angular/core';
 import { DesignKit } from '../../contexts/design-kit';
 
 interface Person {
@@ -34,9 +34,11 @@ interface Faq {
 })
 export class Home {
   protected readonly year = new Date().getFullYear();
+  /** Scène du héros : jour (par défaut) ou nuit, comme l'interrupteur de Sunu Syndic. */
+  protected readonly night = signal(false);
   protected readonly images = {
     street: '/images/hero-rue-dakar.webp',
-    pharmacist: '/images/hero-pharmacienne.webp',
+    pharmacist: '/images/pharmacie-de-garde-nuit.webp',
     cross: '/images/croix-garde.webp',
   };
 
@@ -50,7 +52,7 @@ export class Home {
     {
       image: '/images/personne-mere-enfant.webp',
       alt: 'Une mère en robe wax tient la main de son petit garçon dans une rue de Dakar',
-      title: 'Un enfant malade, le soir',
+      title: 'Une pharmacie de garde pour un enfant malade',
       text: 'Les pharmacies de garde de la nuit, du dimanche et des jours fériés, dans votre commune.',
     },
     {
@@ -84,11 +86,11 @@ export class Home {
         'Non. PharMaps s’ouvre dans le navigateur. Ajoutez-le à l’écran d’accueil pour l’ouvrir comme une application.',
     },
     {
-      question: 'Quelles villes sont couvertes ?',
+      question: 'Quelles pharmacies du Sénégal sont sur la carte ?',
       answer: 'Le Sénégal, organisé par région, commune et quartier.',
     },
     {
-      question: 'Que faire en cas d’urgence ?',
+      question: 'En cas d’urgence, la pharmacie suffit-elle ?',
       answer: 'Appelez le 15, le SAMU. PharMaps aide à trouver une pharmacie, il ne remplace pas un médecin.',
     },
   ];
@@ -96,5 +98,9 @@ export class Home {
   constructor() {
     const kit = inject(DesignKit);
     afterNextRender(() => kit.load());
+  }
+
+  protected toggleNight(): void {
+    this.night.update((value) => !value);
   }
 }

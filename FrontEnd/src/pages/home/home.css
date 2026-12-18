@@ -9,40 +9,150 @@ body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* ── Héros ──────────────────────────────────────────────────────────────────────────────────── */
+/* ── Héros : une grande scène de rue, de jour ou de nuit (comme Sunu Syndic) ───────────────────
+ * Deux illustrations en calques de fond (bord à bord) : le jour, et la nuit par-dessus avec son ciel
+ * (::before), dévoilés en cercle par l'interrupteur. Téléphone : l'illustration en bas, les mots au-dessus.
+ * Ordinateur : l'illustration grande à droite, fondue dans le ciel où sont posés les mots. */
+.pm-hero {
+  --sweep: cubic-bezier(0.77, 0, 0.175, 1);
+  --art-h: clamp(340px, 96vw, 620px);
+  overflow: hidden; color: var(--ink);
+  transition: color 0.4s ease;
+}
+
+/* Ciel de jour : le fond de la section. Ciel de nuit : son ::before, dévoilé en cercle avec l'image de nuit. */
+.pm-hero { background: linear-gradient(180deg, #f8efe2 0%, #f3e3c6 55%, #efdcbc 100%); }
+.pm-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(1.4px 1.4px at 4% 3%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1px 1px at 15% 7%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1.6px 1.6px at 26% 2%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1px 1px at 38% 6%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 49% 4%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1px 1px at 58% 8%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1.4px 1.4px at 66% 3%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1px 1px at 74% 7%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1.2px 1.2px at 83% 5%, #fff8e7 60%, transparent 61%),
+    radial-gradient(1px 1px at 92% 8%, #fff8e7 60%, transparent 61%),
+    linear-gradient(180deg, #060d2a 0%, #0b1536 60%, #111a3c 100%);
+  clip-path: circle(0% at 50% 60%);
+  transition: clip-path 0.73s var(--sweep);
+}
+.pm-hero[data-night="true"]::before, .pm-hero[data-night="true"]::after { clip-path: circle(150% at 50% 60%); }
+
+/* L'illustration de nuit : le ::after de la section, cadré comme l'image de jour, dévoilé avec le ciel */
+.pm-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--art-h); z-index: 2; pointer-events: none;
+  background: url("/images/hero-rue-dakar-nuit.webp") 58% 80% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%); mask-image: linear-gradient(180deg, transparent 0, #000 18%);
+  clip-path: circle(0% at 50% 60%);
+  transition: clip-path 0.73s var(--sweep);
+}
+
+/* L'illustration de jour : le calque de fond de la section, bord à bord. Téléphone : en bas, sur --art-h. */
+.pm-bg {
+  position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: var(--art-h); max-width: none;
+  object-fit: cover; object-position: 58% 80%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18%); mask-image: linear-gradient(180deg, transparent 0, #000 18%);
+}
+.pm-bg--day { z-index: 0; }
+main > .pm-hero > .wrap { position: relative; z-index: 3; }
+
+/* Les pastilles, dans le conteneur : téléphone, sur l'illustration qui suit les mots */
+.pm-pins { position: absolute; left: 0; right: 0; top: calc(100% + var(--pin-gap, var(--s-4))); height: var(--art-h); pointer-events: none; }
+
+/* Téléphone et tablette : les mots en haut, l'illustration dessous */
+@media (max-width: 1023px) {
+  main > .pm-hero { height: auto; min-height: 100svh; padding-bottom: calc(var(--art-h) + var(--s-4)); }
+}
+/* tablette : l'illustration prend ce que les mots laissent du premier écran */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pm-hero { --art-h: max(300px, calc(100svh - 640px)); --pin-gap: 0px; }
+  main > .pm-hero { padding-bottom: var(--art-h); }
+}
+
 .pm-eyebrow {
   display: inline-flex; align-items: center; gap: var(--s-2);
   margin: 0 0 var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--ink);
 }
 .pm-eyebrow svg { width: 22px; height: 22px; fill: none; stroke: #c2502a; stroke-width: 1.8; stroke-linecap: round; }
 .pm-hero .hero__text > .pm-eyebrow + h1 { margin-top: 0; }
+@media (min-width: 640px) { .pm-eyebrow { margin-bottom: var(--s-4); } }
 
-.pm-hero__media { border-radius: 28px 28px var(--r-lg) var(--r-lg); background: #f0c99a; }
-.pm-hero__media > img { object-position: 62% 72%; }
+/* L'interrupteur soleil / lune et le pays */
+.pm-tools { display: flex; align-items: center; gap: var(--s-5); margin-top: var(--s-6); }
+.pm-mode {
+  position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-around;
+  width: 84px; height: 44px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgb(43 29 20 / 0.16); background: rgb(255 250 240 / 0.7); color: #2b1d14;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+.pm-mode::before {
+  content: ""; position: absolute; z-index: -1; left: 3px; top: 3px; width: 36px; height: 36px; border-radius: 50%;
+  background: #2b1d14; transition: transform 0.42s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.3s ease;
+}
+.pm-mode svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; transition: color 0.3s ease; }
+.pm-mode svg:last-child { fill: currentColor; stroke: none; }
+.pm-mode svg:first-child { color: #fff4dc; }
+.pm-mode:active::before { transform: scale(0.94); }
+.pm-hero[data-night="true"] .pm-mode { background: rgb(18 25 52 / 0.8); border-color: rgb(255 243 220 / 0.3); color: #fff4dc; }
+.pm-hero[data-night="true"] .pm-mode::before { background: #fff8e7; transform: translateX(40px); }
+.pm-hero[data-night="true"] .pm-mode svg:first-child { color: #fff4dc; }
+.pm-hero[data-night="true"] .pm-mode svg:last-child { color: #2b1d14; }
 
-/* Les pastilles posées sur l'illustration (la référence pose des « + » sur la sienne) */
+.pm-place { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--t-label); font-weight: 500; }
+.pm-flag { display: inline-flex; width: 21px; height: 14px; overflow: hidden; border-radius: 2px; }
+.pm-flag i { flex: 1; }
+.pm-flag i:nth-child(1) { background: #00853f; }
+.pm-flag i:nth-child(2) { background: #fdef42; position: relative; }
+.pm-flag i:nth-child(2)::after { content: ""; position: absolute; inset: 0; margin: auto; width: 5px; height: 5px; background: #00853f; clip-path: polygon(50% 0, 61% 38%, 100% 38%, 69% 61%, 80% 100%, 50% 76%, 20% 100%, 31% 61%, 0 38%, 39% 38%); }
+.pm-flag i:nth-child(3) { background: #e31b23; }
+
+/* La nuit : les mots en clair, le bouton secondaire sur le ciel sombre, l'en-tête en bleu nuit */
+.pm-hero[data-night="true"] { --ink: #fff8e7; --muted: #d9d4c6; }
+.pm-hero[data-night="true"] .btn--secondary { background: rgb(255 248 231 / 0.12); color: #fff8e7; box-shadow: inset 0 0 0 1px rgb(255 248 231 / 0.28); }
+.nav { transition: background-color 0.5s ease, color 0.5s ease, border-color 0.5s ease; }
+:root:has(.pm-hero[data-night="true"]) .nav { --ink: #fff8e7; --muted: #d9d4c6; --line: rgb(255 248 231 / 0.12); background: #060d2a; color: #fff8e7; }
+
+/* Les pastilles posées sur l'illustration (Sunu Syndic y pose des « + ») */
 .pm-pin {
   position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
   padding: 8px 14px 8px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.94);
   color: #2b1d14; font-size: 13px; font-weight: 500; line-height: 1;
   box-shadow: 0 10px 24px -12px rgb(43 29 20 / 0.55);
 }
-.pm-pin i {
-  position: relative; width: 18px; height: 18px; border-radius: 50%; background: #046c4e; flex: none;
-}
+.pm-pin i { position: relative; width: 18px; height: 18px; border-radius: 50%; background: #046c4e; flex: none; }
 .pm-pin i::before, .pm-pin i::after { content: ""; position: absolute; inset: 0; margin: auto; background: #fff; border-radius: 1px; }
 .pm-pin i::before { width: 8px; height: 2px; }
 .pm-pin i::after { width: 2px; height: 8px; }
 .pm-pin--walk i { background: #c2502a; }
-.pm-pin--duty { right: var(--s-4); top: 24%; }
-.pm-pin--walk { left: var(--s-4); bottom: var(--s-4); }
+.pm-pin--duty { right: 0; top: 26%; }
+.pm-pin--walk { left: 0; bottom: var(--s-8); }
 
-@media (min-width: 640px) { .pm-eyebrow { margin-bottom: var(--s-4); } }
-
+/* Ordinateur : l'illustration grande, à droite, sur toute la hauteur, fondue vers la gauche */
 @media (min-width: 1024px) {
-  .pm-hero__media { border-radius: 999px 999px var(--r-lg) var(--r-lg); }
-  .pm-pin--duty { right: var(--s-6); top: 30%; }
-  .pm-pin--walk { left: var(--s-6); bottom: var(--s-7); }
+  .pm-hero__text { display: flex; flex-direction: column; justify-content: center; }
+  .pm-hero .hero__text { max-width: min(46%, 600px); }
+  .pm-hero h1 { font-size: var(--ly-h1-xl); }
+  /* l'illustration dessinée en entier en bas à droite, sur toute la hauteur (contain), fondue vers la
+     gauche et vers le haut ; sa largeur dessinée vaut 0,8 × la hauteur de l'écran */
+  .pm-bg, .pm-hero::after {
+    top: 0; height: 100%;
+    -webkit-mask-image: linear-gradient(90deg, transparent calc(100% - 80svh), #000 calc(100% - 56svh)), linear-gradient(180deg, transparent 0, #000 12%);
+    mask-image: linear-gradient(90deg, transparent calc(100% - 80svh), #000 calc(100% - 56svh)), linear-gradient(180deg, transparent 0, #000 12%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+  }
+  .pm-bg { object-fit: contain; object-position: 100% 100%; }
+  .pm-hero::after { background-position: 100% 100%; background-size: contain; }
+  /* les pastilles, sur les lignes du conteneur : la croix (en haut à droite) et l'homme au téléphone */
+  .pm-pins { top: 0; bottom: 0; height: auto; }
+  .pm-pin--duty { right: 0; top: calc(36svh - var(--nav) - var(--hgap)); }
+  .pm-pin--walk { left: calc(100% + var(--gut) - 56svh); top: calc(88svh - var(--nav) - var(--hgap)); bottom: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-hero::before, .pm-hero::after, .pm-mode, .pm-mode::before, .nav, .pm-hero { transition: none; }
 }
 
 /* ── Pour qui : trois personnes ─────────────────────────────────────────────────────────────── */
@@ -117,10 +227,16 @@ body {
 
 /* ── Pharmaciens ─────────────────────────────────────────────────────────────────────────────── */
 .pm-pro__photo { margin-top: var(--s-7); aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden; }
-.pm-pro__photo .frame__img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+.pm-pro__photo .frame__img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; }
 @media (min-width: 1024px) { .pm-pro__photo { margin-top: 0; aspect-ratio: 4 / 5; max-height: 640px; } }
 
 /* ── Questions : la croix de garde, recadrée de l'illustration du héros ─────────────────────── */
 .pm-faq__photo { overflow: hidden; max-width: 360px; aspect-ratio: 4 / 3; border-radius: var(--r-lg); }
 .pm-faq__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 @media (max-width: 1023px) { .pm-faq__photo { max-width: none; aspect-ratio: 16 / 7; } }
+
+/* Très petits écrans (320) : le grand titre de clôture reste dans l'écran */
+@media (max-width: 359px) {
+  .closing .close--type h2 { font-size: 28px; }
+  .closing .btn--xl { font-size: 17px; padding-inline: var(--s-5); }
+}
