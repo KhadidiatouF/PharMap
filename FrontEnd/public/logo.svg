@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="PharMaps">
+  <defs>
+    <linearGradient id="pm-pin" x1="0" y1="0" x2="1" y2="0.35">
+      <stop offset="0" stop-color="#0e9f6e" />
+      <stop offset="1" stop-color="#035a41" />
+    </linearGradient>
+  </defs>
+  <!-- les ondes au sol, sous la pointe -->
+  <ellipse cx="32" cy="57.5" rx="16" ry="4.6" fill="url(#pm-pin)" />
+  <ellipse cx="32" cy="57.5" rx="11.2" ry="3.1" fill="#fff" />
+  <ellipse cx="32" cy="57.5" rx="7.6" ry="2" fill="#046c4e" />
+  <ellipse cx="32" cy="57.5" rx="3.6" ry="0.95" fill="#fff" />
+  <!-- l'épingle de localisation -->
+  <path d="M32 56.5C26.5 47.6 11 37.6 11 23.5a21 21 0 0 1 42 0C53 37.6 37.5 47.6 32 56.5Z" fill="url(#pm-pin)" />
+  <!-- le rond blanc et la croix de la pharmacie -->
+  <circle cx="32" cy="23.5" r="12" fill="#fff" />
+  <path d="M29.4 15.5h5.2v5.4H40v5.2h-5.4v5.4h-5.2v-5.4H24v-5.2h5.4Z" fill="#046c4e" />
+</svg>
