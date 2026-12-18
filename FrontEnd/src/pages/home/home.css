@@ -1,0 +1,126 @@
+/*
+ * CSS de la page d'accueil, écrit mobile d'abord : les règles de base visent le téléphone,
+ * les @media (min-width) élargissent. Le système (grille, types, boutons, sections) vient du kit.
+ */
+
+/* ── Fond crème, grain de papier très léger (comme la référence) ───────────────────────────── */
+body {
+  background-color: var(--p-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .32 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── Héros ──────────────────────────────────────────────────────────────────────────────────── */
+.pm-eyebrow {
+  display: inline-flex; align-items: center; gap: var(--s-2);
+  margin: 0 0 var(--s-2); font-size: var(--t-label); font-weight: 500; color: var(--ink);
+}
+.pm-eyebrow svg { width: 22px; height: 22px; fill: none; stroke: #c2502a; stroke-width: 1.8; stroke-linecap: round; }
+.pm-hero .hero__text > .pm-eyebrow + h1 { margin-top: 0; }
+
+.pm-hero__media { border-radius: 28px 28px var(--r-lg) var(--r-lg); background: #f0c99a; }
+.pm-hero__media > img { object-position: 62% 72%; }
+
+/* Les pastilles posées sur l'illustration (la référence pose des « + » sur la sienne) */
+.pm-pin {
+  position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px 8px 10px; border-radius: 999px; background: rgb(255 255 255 / 0.94);
+  color: #2b1d14; font-size: 13px; font-weight: 500; line-height: 1;
+  box-shadow: 0 10px 24px -12px rgb(43 29 20 / 0.55);
+}
+.pm-pin i {
+  position: relative; width: 18px; height: 18px; border-radius: 50%; background: #046c4e; flex: none;
+}
+.pm-pin i::before, .pm-pin i::after { content: ""; position: absolute; inset: 0; margin: auto; background: #fff; border-radius: 1px; }
+.pm-pin i::before { width: 8px; height: 2px; }
+.pm-pin i::after { width: 2px; height: 8px; }
+.pm-pin--walk i { background: #c2502a; }
+.pm-pin--duty { right: var(--s-4); top: 24%; }
+.pm-pin--walk { left: var(--s-4); bottom: var(--s-4); }
+
+@media (min-width: 640px) { .pm-eyebrow { margin-bottom: var(--s-4); } }
+
+@media (min-width: 1024px) {
+  .pm-hero__media { border-radius: 999px 999px var(--r-lg) var(--r-lg); }
+  .pm-pin--duty { right: var(--s-6); top: 30%; }
+  .pm-pin--walk { left: var(--s-6); bottom: var(--s-7); }
+}
+
+/* ── Pour qui : trois personnes ─────────────────────────────────────────────────────────────── */
+.pm-people { row-gap: var(--s-6); }
+.pm-person { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; }
+.pm-person__img {
+  overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--r-lg); background: var(--p-surface);
+  margin-bottom: var(--s-3);
+}
+.pm-person__img img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.pm-person h3 { margin: 0; font-size: var(--t-card); font-weight: 500; letter-spacing: -0.01em; }
+.pm-person p { margin: 0; color: var(--ink); max-width: 36ch; }
+/* téléphone : image et texte côte à côte, pour garder les trois personnes sur deux écrans */
+@media (max-width: 1023px) {
+  .pm-person { display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: var(--s-4); align-items: start; }
+  .pm-person__img { grid-row: span 2; aspect-ratio: 4 / 5; margin: 0; border-radius: var(--r-md); }
+  .pm-person h3 { align-self: end; }
+  .pm-person p { align-self: start; }
+}
+/* tablette : la vignette prend 4 des 12 colonnes, le texte part de la 5e (bords alignés) */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pm-person { grid-template-columns: subgrid; column-gap: var(--gutter); }
+  .pm-person__img { grid-column: 1 / span 4; }
+  .pm-person h3, .pm-person p { grid-column: 5 / -1; }
+}
+
+/* ── L'application dans un téléphone ────────────────────────────────────────────────────────── */
+.pm-app__lead { margin: 0; }
+.pm-facts { list-style: none; margin: 0; padding: 0; display: grid; }
+.pm-facts li { padding: var(--s-3) 0; border-top: 1px solid rgb(43 29 20 / 0.14); }
+.pm-facts b { font-weight: 500; color: #046c4e; }
+
+.pm-stage {
+  position: relative; display: flex; justify-content: center; align-items: flex-start; overflow: hidden;
+  margin-top: var(--s-7); padding-top: var(--s-6); height: 520px; border-radius: var(--r-lg);
+  background:
+    radial-gradient(60% 55% at 70% 20%, #f6d9b2, transparent 70%),
+    radial-gradient(50% 45% at 15% 90%, #dce8d6, transparent 70%),
+    var(--p-surface);
+}
+@media (max-width: 1023px) {
+  .pm-stage { height: auto; padding-bottom: var(--s-6); }
+}
+@media (min-width: 1024px) { .pm-stage { margin-top: 0; height: 100%; min-height: 560px; padding-top: var(--s-8); } }
+
+.pm-phone {
+  position: relative; width: 280px; flex: none; padding: 10px; border-radius: 42px; background: #1d1611;
+  box-shadow: 0 40px 60px -30px rgb(43 29 20 / 0.6), inset 0 0 0 2px #3a2e25;
+}
+.pm-phone__notch { position: absolute; z-index: 3; top: 18px; left: 50%; width: 84px; height: 22px; margin-left: -42px; border-radius: 999px; background: #1d1611; }
+.pm-phone__screen { position: relative; height: 480px; overflow: hidden; border-radius: 33px; background: #f3e8d8; font: 400 13px/1.35 var(--font-text); color: #2b1d14; }
+.pm-phone__top { position: absolute; z-index: 2; top: 48px; left: 12px; right: 12px; display: grid; gap: 8px; }
+.pm-phone__search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.4); }
+.pm-phone__search svg { width: 15px; height: 15px; fill: none; stroke: #6b5443; stroke-width: 1.6; stroke-linecap: round; }
+.pm-phone__chips { display: flex; gap: 6px; }
+.pm-phone__chips > * { padding: 5px 10px; border-radius: 999px; background: #fff; font-size: 12px; font-weight: 400; }
+.pm-phone__chips b { background: #046c4e; color: #fff; font-weight: 500; }
+@media (min-width: 1024px) { .pm-phone__screen { height: 560px; } }
+.pm-phone__map { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pm-phone__sheet {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: grid; gap: 4px;
+  padding: 10px 18px 20px; border-radius: 22px 22px 0 0; background: #fff; box-shadow: 0 -10px 30px -18px rgb(0 0 0 / 0.5);
+}
+.pm-phone__grab { justify-self: center; width: 36px; height: 4px; margin-bottom: 6px; border-radius: 999px; background: #e3d6c5; }
+.pm-phone__sheet p { margin: 0; }
+.pm-phone__name { font-size: 15px; font-weight: 500; }
+.pm-phone__meta { color: #6b5443; font-size: 12px; }
+.pm-phone__state { display: flex; align-items: center; gap: 6px; margin-top: 4px !important; color: #046c4e; font-weight: 500; }
+.pm-phone__state i { width: 7px; height: 7px; border-radius: 50%; background: #0e9f6e; }
+.pm-phone__stock { color: #2b1d14; }
+.pm-phone__go { margin-top: 8px; padding: 10px; border-radius: 999px; background: #046c4e; color: #fff; text-align: center; font-weight: 500; }
+
+/* ── Pharmaciens ─────────────────────────────────────────────────────────────────────────────── */
+.pm-pro__photo { margin-top: var(--s-7); aspect-ratio: 4 / 3; border-radius: var(--r-lg); overflow: hidden; }
+.pm-pro__photo .frame__img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; }
+@media (min-width: 1024px) { .pm-pro__photo { margin-top: 0; aspect-ratio: 4 / 5; max-height: 640px; } }
+
+/* ── Questions : la croix de garde, recadrée de l'illustration du héros ─────────────────────── */
+.pm-faq__photo { overflow: hidden; max-width: 360px; aspect-ratio: 4 / 3; border-radius: var(--r-lg); }
+.pm-faq__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@media (max-width: 1023px) { .pm-faq__photo { max-width: none; aspect-ratio: 16 / 7; } }

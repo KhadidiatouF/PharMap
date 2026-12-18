@@ -1,0 +1,232 @@
+<!--
+  Kind : software (application web de localisation des pharmacies, PWA), page pensée d'abord pour le téléphone.
+  Direction : fond crème chaud, grande illustration de Dakar avec des personnes, boutons ronds (inspiration Sunu Syndic,
+  à la demande du client), sur le système du skill design-taste-frontend.
+  Parts : hero split (l'illustration à la place de la fenêtre, demande du client) · nav-centre · footer-statement
+          · close-type · buttons pill · mark arc · moment line-carries-colour (#pharmaciens)
+-->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Aller au contenu</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>PharMaps</a>
+    <nav class="nav__links" aria-label="Principale">
+      <div class="nav__item"><a class="nav__link" href="#pour-qui">Pour qui</a></div>
+      <div class="nav__item"><a class="nav__link" href="#application">Application</a></div>
+      <div class="nav__item"><a class="nav__link" href="#pharmaciens">Pharmaciens</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/carte">Trouver une pharmacie</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <!-- 1. Héros : les mots, puis l'illustration d'une rue de Dakar avec sa pharmacie de garde -->
+  <section class="hero hero--split pm-hero" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text grid hero__grid">
+        <div class="hero__text span-5">
+          <p class="pm-eyebrow">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 6v2.5M5.2 9.2l1.7 1.7M18.8 9.2l-1.7 1.7M2.5 14.5H5M19 14.5h2.5" /></svg>
+            Pharmacies du Sénégal, jour et nuit
+          </p>
+          <h1 id="hero-h">Pharmacies de garde au Sénégal</h1>
+          <p class="hero__lead">
+            PharMaps montre les pharmacies ouvertes autour de vous, celles qui sont de garde cette nuit et les
+            médicaments qu’elles déclarent en stock, commune par commune. Dans le navigateur, sur Android comme
+            sur iOS.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="/carte"
+              >Trouver une pharmacie<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8" /><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" /></svg
+            ></a>
+            <a class="btn btn--secondary" href="/carte?garde=1">Voir les gardes</a>
+          </div>
+        </div>
+
+        <div class="hero__media span-6 start-7 pm-hero__media">
+          <img
+            [ngSrc]="images.street"
+            width="896"
+            height="1120"
+            priority
+            alt="Une rue de Dakar au coucher du soleil : un homme âgé consulte la carte sur son téléphone, une mère et son enfant marchent vers une pharmacie à la croix verte allumée, où attend une pharmacienne"
+          />
+          <span class="pm-pin pm-pin--duty" aria-hidden="true"><i></i>De garde jusqu’à 8 h</span>
+          <span class="pm-pin pm-pin--walk" aria-hidden="true"><i></i>350 m à pied</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Pour qui : trois personnes, trois moments -->
+  <section class="section" id="pour-qui" aria-labelledby="pour-qui-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="pour-qui-h">Une pharmacie ouverte, quand vous en avez besoin</h2>
+      </div>
+      <div class="grid pm-people">
+        @for (person of people; track person.title) {
+          <article class="pm-person span-4">
+            <div class="pm-person__img">
+              <img [ngSrc]="person.image" width="640" height="800" [alt]="person.alt" />
+            </div>
+            <h3>{{ person.title }}</h3>
+            <p>{{ person.text }}</p>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. L'application dans un téléphone (mobile d'abord) -->
+  <section class="section" id="application" aria-labelledby="application-h">
+    <div class="wrap">
+      <div class="grid pm-app">
+        <div class="span-5 stack-5">
+          <h2 id="application-h">La carte des pharmacies, dans votre poche</h2>
+          <p class="pm-app__lead">
+            Ouvrez PharMaps dans le navigateur de votre téléphone. Les officines s’affichent autour de vous, triées
+            par distance, avec leurs horaires du jour.
+          </p>
+          <ul class="pm-facts">
+            @for (fact of facts; track fact.label) {
+              <li>
+                <span><b>{{ fact.label }}</b> {{ fact.text }}</span>
+              </li>
+            }
+          </ul>
+          <a class="link" href="/carte">Ouvrir la carte</a>
+        </div>
+
+        <div class="span-6 start-7 pm-stage" role="img" aria-label="PharMaps sur un téléphone : la carte de Dakar-Plateau avec la pharmacie de garde la plus proche et le chemin pour y aller">
+          <div class="pm-phone" data-ui aria-hidden="true">
+            <div class="pm-phone__notch"></div>
+            <div class="pm-phone__screen">
+              <div class="pm-phone__top">
+                <span class="pm-phone__search">
+                  <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+                  Paracétamol
+                </span>
+                <span class="pm-phone__chips"><b>De garde</b><span>Ouvertes</span><span>Commune</span></span>
+              </div>
+              <svg class="pm-phone__map" viewBox="0 0 300 420" preserveAspectRatio="xMidYMid slice">
+                <rect width="300" height="420" fill="#f3e8d8" />
+                <path d="M0 0h70c-14 60-4 110-24 170S0 240 0 280Z" fill="#cfe1ea" />
+                <rect x="190" y="40" width="80" height="60" rx="8" fill="#dde9d8" />
+                <rect x="110" y="300" width="70" height="60" rx="8" fill="#dde9d8" />
+                <g fill="none" stroke="#ffffff" stroke-linecap="round">
+                  <path d="M30 420C80 340 120 280 170 230S260 140 300 120" stroke-width="18" />
+                  <path d="M100 0c8 80 26 140 40 200s6 120 0 220" stroke-width="12" />
+                  <path d="M0 300c80-8 160 0 300-36" stroke-width="10" />
+                  <path d="M220 0v420" stroke-width="8" />
+                </g>
+                <path d="M78 330c22-22 48-40 76-64s40-40 48-64" fill="none" stroke="#c2502a" stroke-width="4" stroke-linecap="round" stroke-dasharray="1.5 8" />
+                <circle cx="78" cy="330" r="18" fill="#c2502a" opacity=".16" />
+                <circle cx="78" cy="330" r="7" fill="#c2502a" stroke="#fff" stroke-width="3" />
+                <g fill="#8a7360" stroke="#fff" stroke-width="2.5">
+                  <circle cx="250" cy="260" r="7" /><circle cx="40" cy="110" r="7" /><circle cx="150" cy="80" r="7" /><circle cx="260" cy="360" r="7" />
+                </g>
+                <g transform="translate(202 158)">
+                  <circle r="26" fill="#046c4e" opacity=".16" />
+                  <path d="M0-34c-11 0-19 8-19 18C-19-2 0 14 0 14s19-16 19-30c0-10-8-18-19-18Z" fill="#046c4e" stroke="#fff" stroke-width="2.5" />
+                  <path d="M-2.5-24h5v5h5v5h-5v5h-5v-5h-5v-5h5Z" fill="#fff" />
+                </g>
+              </svg>
+              <div class="pm-phone__sheet">
+                <span class="pm-phone__grab"></span>
+                <p class="pm-phone__name">Pharmacie Pompidou</p>
+                <p class="pm-phone__meta">Avenue Pompidou, Plateau · 350 m</p>
+                <p class="pm-phone__state"><i></i>De garde, ouverte jusqu’à 8 h</p>
+                <p class="pm-phone__stock">Paracétamol 500 mg déclaré en stock</p>
+                <span class="pm-phone__go">Itinéraire · 6 min</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Pharmaciens, sur fond vert profond : le moment line-carries-colour et la photographie -->
+  <section class="section ground-inverse" id="pharmaciens" data-moment="line-carries-colour" data-moment-opts='{"from": "base"}' aria-labelledby="pharmaciens-h">
+    <div class="wrap">
+      <div class="grid pm-pro">
+        <div class="span-5 stack-5">
+          <h2 id="pharmaciens-h">Un espace pour les pharmacies. <span class="muted">En préparation.</span></h2>
+          <p>
+            Chaque officine pourra corriger sa fiche, publier ses horaires et ses tours de garde, et déclarer les
+            médicaments qu’elle a en rayon. Les patients voient la date de chaque mise à jour.
+          </p>
+          <a class="link" href="mailto:equipe@pharmaps.example">Écrire à l’équipe</a>
+        </div>
+        <div class="frame frame--photo span-6 start-7 pm-pro__photo">
+          <img
+            class="frame__img"
+            [ngSrc]="images.pharmacist"
+            width="896"
+            height="1120"
+            alt="Pharmacienne en blouse blanche, smartphone en main, devant les rayons de son officine"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Questions : les réponses ouvertes -->
+  <section class="section" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="questions-h">Questions</h2>
+          <p class="muted">Une autre question sur PharMaps ?</p>
+          <a class="link" href="mailto:equipe@pharmaps.example">Écrire à l’équipe</a>
+          <div class="pm-faq__photo">
+            <img [ngSrc]="images.cross" width="480" height="360" alt="La croix verte allumée d’une pharmacie de garde, au coucher du soleil sur une rue de Dakar" />
+          </div>
+        </div>
+        <div class="faq span-6 start-7">
+          @for (item of faqs; track item.question) {
+            <div class="faq__item">
+              <h3>{{ item.question }}</h3>
+              <p>{{ item.answer }}</p>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--statement" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Trouver une pharmacie ouverte près de vous</h2>
+        <p>S’ouvre dans le navigateur, sur téléphone et sur ordinateur.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="/carte"
+        >Trouver une pharmacie<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8" /><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5" /></svg
+      ></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="arc" aria-hidden="true"></span>PharMaps</a>
+          <p class="footer__lede">La carte des pharmacies ouvertes et de garde au Sénégal.</p>
+        </div>
+        <div class="span-2 start-9 footer__col"><h3>Patients</h3><ul><li><a href="#pour-qui">Pour qui</a></li><li><a href="#application">Application</a></li></ul></div>
+        <div class="span-2 start-11 footer__col"><h3>Pharmacies</h3><ul><li><a href="#pharmaciens">Pharmaciens</a></li><li><a href="#questions">Questions</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; {{ year }} PharMaps</span>
+        <div class="socials"></div>
+        <span class="credits">Illustration et photographie générées par IA (Seedream 5.5)</span>
+      </div>
+    </div>
+  </div>
+</footer>

@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "pharmaps-dev",
+      "credentials": [{ "accessKey": "pharmaps", "secretKey": "pharmaps-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

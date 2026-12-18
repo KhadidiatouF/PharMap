@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+/* La page d'accueil suit le kit design-taste-frontend : ses classes (start-7, grid…) ne doivent pas générer d'utilitaires Tailwind. */
+@source not "./pages/home";
+@source not "../public/assets";
+@source not "../.taste-skill";
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+/* Charte PharMaps : vert médical, blanc, bleu secondaire (cahier des charges, section 8) */
+@theme {
+  --color-brand-50: #e8f7f1;
+  --color-brand-100: #d4f1e4;
+  --color-brand-200: #bcf0da;
+  --color-brand-300: #84e1bc;
+  --color-brand-500: #0e9f6e;
+  --color-brand-600: #057a55;
+  --color-brand-700: #046c4e;
+  --color-brand-800: #03543f;
+  --color-brand-900: #014737;
+  --color-accent-50: #ebf2ff;
+  --color-accent-100: #e1effe;
+  --color-accent-500: #1c64f2;
+  --color-accent-700: #1a56db;
+  --color-mint-50: #e6f6ee;
+  --color-sand-50: #fbf1d9;
+  --color-sky-50: #e2eff9;
+  --color-rose-50: #fde7ec;
+  --color-peach-50: #fdece0;
+  --color-teal-600: #2b8a74;
+  --color-night: #1c2321;
+  --color-ink: #1f2a37;
+  --color-muted: #6b7a8c;
+  --font-sans: 'Ubuntu Sans', 'Noto Sans', system-ui, sans-serif;
+}
+
+/*
+ * La page d'accueil utilise le kit design-taste-frontend (public/assets, chargé dans index.html) :
+ * il gère lui-même html, body, le défilement et la typographie. Les couleurs ci-dessus servent
+ * aux futures pages de l'application (carte, espace pharmacien) écrites en Tailwind.
+ */

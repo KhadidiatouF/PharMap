@@ -1,0 +1,116 @@
+# PharMaps — tout l'environnement dans Docker Desktop (projet « pharmaps »)
+#   Tout lancer :                docker compose up -d --build   ->  http://localhost:8080
+#   Services de données seuls :  docker compose up -d db redis s3
+#   Tout arrêter :               docker compose stop
+
+name: pharmaps
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pharmaps
+      POSTGRES_PASSWORD: pharmaps
+      POSTGRES_DB: pharmaps
+    ports:
+      - "5440:5432" # ports 5432/5433 déjà utilisés sur la machine
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # Dossier vide : désactive la création automatique d'extensions par l'image
+      # (postgis et pg_trgm sont créées par les migrations Prisma).
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmaps -d pharmaps"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Stockage objet compatible S3 (développement). MinIO ne publie plus d'image publique.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "9000:8333" # API S3
+    volumes:
+      - s3-data:/data
+      - ./docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  # Applique les migrations Prisma puis le seed (idempotent), et s'arrête.
+  migrate:
+    build:
+      context: ./Backend
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://pharmaps:pharmaps@db:5432/pharmaps?schema=public
+      PRISMA_HIDE_UPDATE_MESSAGE: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./Backend
+      target: runtime
+    restart: unless-stopped
+    env_file: ./Backend/.env
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://pharmaps:pharmaps@db:5432/pharmaps?schema=public
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://s3:8333
+      CORS_ORIGINS: http://localhost:4100,http://localhost:4300
+    ports:
+      - "3100:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: ./FrontEnd
+    restart: unless-stopped
+    environment:
+      # Protection SSRF d'Angular SSR : noms d'hôte acceptés (ajouter le domaine en production)
+      NG_ALLOWED_HOSTS: localhost
+      # URL de l'API utilisée pendant le rendu serveur (réseau Docker interne)
+      API_INTERNAL_URL: http://api:3000/api/v1
+    ports:
+      - "4100:4000"
+    depends_on:
+      - api
+
+  # Point d'entrée unique : http://localhost:8080 (le port 80 est déjà pris sur la machine)
+  proxy:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+      - web
+
+volumes:
+  db-data:
+  redis-data:
+  s3-data:

@@ -1,0 +1,1445 @@
+// Schéma Prisma de PharMaps — cahier des charges, section 9 (domaines 1 à 9).
+//
+// Conventions :
+// - Tables et colonnes en snake_case (@@map / @map), champs Prisma en camelCase.
+// - Clés primaires UUID générées par PostgreSQL (gen_random_uuid()), sauf les
+//   tables à fort volume (bigint identité) et les tables de liaison (clé composée).
+// - Toutes les dates en timestamptz (UTC).
+// - PostGIS : Prisma ne connaît pas le type geography. Les colonnes sont en
+//   `Unsupported("geography(...)")` et lues/écrites en SQL brut ($queryRaw).
+// - Ce que Prisma ne sait pas décrire (contraintes CHECK, déclencheurs de
+//   search_vector, index GiST sur tstzrange) est ajouté à la main dans la
+//   migration correspondante : Prisma l'ignore lors des comparaisons.
+// - search_logs et pharmacy_events sont prévues partitionnées par mois : à
+//   faire quand le volume le justifiera (Prisma ne gère pas le partitionnement).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  previewFeatures     = ["postgresqlExtensions", "partialIndexes"]
+  // Fixés explicitement : sans eux, Prisma les déduit du tsconfig, absent au
+  // moment de `npm ci` dans le Dockerfile (imports en .ts => crash au démarrage).
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis, pg_trgm]
+}
+
+// ===========================================================================
+// Énumérations
+// ===========================================================================
+
+enum UserRole {
+  patient
+  pharmacist
+  admin
+
+  @@map("user_role")
+}
+
+enum AdminLevel {
+  moderator
+  super_admin
+
+  @@map("admin_level")
+}
+
+enum UserStatus {
+  pending_verification
+  active
+  suspended
+  deleted
+
+  @@map("user_status")
+}
+
+enum OtpChannel {
+  sms
+  email
+
+  @@map("otp_channel")
+}
+
+enum OtpPurpose {
+  signup
+  login
+  reset_password
+  change_phone
+  change_email
+
+  @@map("otp_purpose")
+}
+
+enum PharmacyStatus {
+  draft
+  pending_review
+  verified
+  rejected
+  unclaimed
+  suspended
+  closed_permanently
+
+  @@map("pharmacy_status")
+}
+
+enum PharmacySource {
+  pharmacist_signup
+  admin_created
+  import
+
+  @@map("pharmacy_source")
+}
+
+enum MemberRole {
+  owner
+  staff
+
+  @@map("member_role")
+}
+
+enum MemberStatus {
+  active
+  removed
+
+  @@map("member_status")
+}
+
+enum DocumentType {
+  opening_license
+  order_card
+  owner_id
+  proof_of_address
+  duty_schedule
+  other
+
+  @@map("document_type")
+}
+
+enum DocumentStatus {
+  pending
+  approved
+  rejected
+  expired
+
+  @@map("document_status")
+}
+
+enum OpeningExceptionType {
+  closed
+  special_hours
+
+  @@map("opening_exception_type")
+}
+
+enum DutyShiftType {
+  night
+  weekend
+  holiday
+  full_day
+
+  @@map("duty_shift_type")
+}
+
+enum DutyShiftStatus {
+  pending
+  approved
+  rejected
+  cancelled
+
+  @@map("duty_shift_status")
+}
+
+enum DutyShiftSource {
+  admin_entry
+  csv_import
+  pharmacist_declaration
+
+  @@map("duty_shift_source")
+}
+
+enum ProductForm {
+  tablet
+  capsule
+  syrup
+  injection
+  cream
+  drops
+  suppository
+  powder
+  device
+  other
+
+  @@map("product_form")
+}
+
+enum ProductType {
+  medicine
+  parapharmacy
+  medical_device
+
+  @@map("product_type")
+}
+
+enum ProductStatus {
+  active
+  hidden
+  merged
+
+  @@map("product_status")
+}
+
+enum SuggestionStatus {
+  pending
+  approved
+  linked
+  rejected
+
+  @@map("suggestion_status")
+}
+
+enum Availability {
+  available
+  limited
+  unavailable
+
+  @@map("availability")
+}
+
+enum AvailabilitySource {
+  manual
+  bulk_confirm
+  csv_import
+  integration
+
+  @@map("availability_source")
+}
+
+enum ReportReason {
+  wrong_hours
+  wrong_phone
+  wrong_location
+  permanently_closed
+  wrong_availability
+  other
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  received
+  in_progress
+  resolved
+  rejected
+
+  @@map("report_status")
+}
+
+enum ReportPriority {
+  normal
+  high
+
+  @@map("report_priority")
+}
+
+enum SearchType {
+  pharmacy
+  product
+
+  @@map("search_type")
+}
+
+enum ProductAlertStatus {
+  active
+  triggered
+  expired
+  cancelled
+
+  @@map("product_alert_status")
+}
+
+enum PharmacyEventType {
+  profile_view
+  call_click
+  whatsapp_click
+  directions_click
+  share
+  favorite_add
+  product_result_impression
+
+  @@map("pharmacy_event_type")
+}
+
+enum Platform {
+  web
+  pwa
+
+  @@map("platform")
+}
+
+enum SubscriptionStatus {
+  trial
+  active
+  past_due
+  cancelled
+  expired
+
+  @@map("subscription_status")
+}
+
+enum BillingCycle {
+  monthly
+  yearly
+  manual
+
+  @@map("billing_cycle")
+}
+
+enum InvoiceStatus {
+  draft
+  issued
+  paid
+  void
+
+  @@map("invoice_status")
+}
+
+enum PaymentProvider {
+  wave
+  orange_money
+  card
+  bank_transfer
+  cash
+
+  @@map("payment_provider")
+}
+
+enum PaymentStatus {
+  pending
+  succeeded
+  failed
+  refunded
+
+  @@map("payment_status")
+}
+
+enum ReservationStatus {
+  requested
+  accepted
+  rejected
+  picked_up
+  expired
+  cancelled
+
+  @@map("reservation_status")
+}
+
+enum ConversationStatus {
+  open
+  closed
+  blocked
+
+  @@map("conversation_status")
+}
+
+enum AnnouncementAudience {
+  all
+  patients
+  pharmacists
+
+  @@map("announcement_audience")
+}
+
+enum AnnouncementLevel {
+  info
+  warning
+  critical
+
+  @@map("announcement_level")
+}
+
+// ===========================================================================
+// Domaine 1 — Utilisateurs et authentification
+// ===========================================================================
+
+/// Tout compte de la plateforme (soft delete via deleted_at).
+/// CHECK (migration) : phone OU email renseigné ; email obligatoire pour
+/// pharmacist et admin ; admin_level seulement si role = admin.
+model User {
+  id                    String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role                  UserRole
+  adminLevel            AdminLevel?   @map("admin_level")
+  firstName             String        @map("first_name") @db.VarChar(80)
+  lastName              String        @map("last_name") @db.VarChar(80)
+  /// Téléphone au format E.164
+  phone                 String?       @unique @db.VarChar(20)
+  phoneVerifiedAt       DateTime?     @map("phone_verified_at") @db.Timestamptz
+  email                 String?       @unique @db.VarChar(255)
+  emailVerifiedAt       DateTime?     @map("email_verified_at") @db.Timestamptz
+  /// NULL si connexion Google uniquement
+  passwordHash          String?       @map("password_hash") @db.VarChar(255)
+  googleId              String?       @unique @map("google_id") @db.VarChar(255)
+  avatarUrl             String?       @map("avatar_url") @db.VarChar(500)
+  /// N° d'inscription à l'Ordre (pharmacien)
+  orderNumber           String?       @map("order_number") @db.VarChar(50)
+  status                UserStatus    @default(pending_verification)
+  suspensionReason      String?       @map("suspension_reason")
+  /// fr, wo, en
+  locale                String        @default("fr") @db.VarChar(5)
+  defaultNeighborhoodId String?       @map("default_neighborhood_id") @db.Uuid
+  defaultNeighborhood   Neighborhood? @relation(fields: [defaultNeighborhoodId], references: [id], onDelete: SetNull)
+  defaultRadiusKm       Int           @default(5) @map("default_radius_km") @db.SmallInt
+  saveSearchHistory     Boolean       @default(true) @map("save_search_history")
+  /// Chiffré ; obligatoire pour les admins
+  twoFactorSecret       String?       @map("two_factor_secret") @db.VarChar(255)
+  /// Blocage après 5 échecs
+  failedLoginCount      Int           @default(0) @map("failed_login_count") @db.SmallInt
+  lockedUntil           DateTime?     @map("locked_until") @db.Timestamptz
+  lastLoginAt           DateTime?     @map("last_login_at") @db.Timestamptz
+  termsAcceptedAt       DateTime      @map("terms_accepted_at") @db.Timestamptz
+  termsVersion          String        @map("terms_version") @db.VarChar(20)
+  deletedAt             DateTime?     @map("deleted_at") @db.Timestamptz
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Domaine 1
+  sessions                UserSession[]
+  otpCodes                OtpCode[]
+  notificationPreferences NotificationPreference[]
+  pushSubscriptions       PushSubscription[]
+  // Domaine 3
+  verifiedPharmacies      Pharmacy[]               @relation("PharmacyVerifiedBy")
+  memberships             PharmacyMember[]         @relation("PharmacyMemberUser")
+  membersInvited          PharmacyMember[]         @relation("PharmacyMemberInvitedBy")
+  invitationsSent         PharmacyInvitation[]     @relation("InvitationInvitedBy")
+  invitationsAccepted     PharmacyInvitation[]     @relation("InvitationAcceptedBy")
+  documentsUploaded       PharmacyDocument[]       @relation("DocumentUploadedBy")
+  documentsReviewed       PharmacyDocument[]       @relation("DocumentReviewedBy")
+  // Domaine 4
+  openingExceptions       OpeningException[]
+  dutyShiftsDeclared      DutyShift[]              @relation("DutyShiftDeclaredBy")
+  dutyShiftsReviewed      DutyShift[]              @relation("DutyShiftReviewedBy")
+  // Domaine 5
+  productSuggestions      ProductSuggestion[]      @relation("SuggestionSuggestedBy")
+  suggestionsReviewed     ProductSuggestion[]      @relation("SuggestionReviewedBy")
+  pharmacyProductsUpdated PharmacyProduct[]
+  availabilityChanges     AvailabilityHistory[]
+  // Domaine 6
+  favorites               Favorite[]
+  reportsSubmitted        Report[]                 @relation("ReportReporter")
+  reportsHandled          Report[]                 @relation("ReportHandledBy")
+  searchLogs              SearchLog[]
+  productAlerts           ProductAlert[]
+  // Domaine 7
+  notifications           Notification[]
+  pharmacyEvents          PharmacyEvent[]
+  // Domaine 8
+  subscriptionsActivated  Subscription[]
+  reservations            Reservation[]            @relation("ReservationUser")
+  reservationsResponded   Reservation[]            @relation("ReservationRespondedBy")
+  conversations           Conversation[]
+  messages                Message[]
+  // Domaine 9
+  auditLogs               AuditLog[]
+  settingsUpdated         Setting[]
+  contentPagesUpdated     ContentPage[]
+  announcements           Announcement[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+/// Sessions et jetons de rafraîchissement (30 jours glissants).
+model UserSession {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Jeton haché (SHA-256)
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(255)
+  /// Ex. « Chrome Android »
+  deviceLabel      String?   @map("device_label") @db.VarChar(120)
+  ipAddress        String?   @map("ip_address") @db.Inet
+  userAgent        String?   @map("user_agent")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+/// Codes à usage unique (10 min, 5 essais max).
+model OtpCode {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// NULL pour une connexion par OTP avant identification
+  userId      String?    @map("user_id") @db.Uuid
+  user        User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     OtpChannel
+  /// Téléphone ou e-mail
+  destination String     @db.VarChar(255)
+  purpose     OtpPurpose
+  codeHash    String     @map("code_hash") @db.VarChar(255)
+  attempts    Int        @default(0) @db.SmallInt
+  expiresAt   DateTime   @map("expires_at") @db.Timestamptz
+  consumedAt  DateTime?  @map("consumed_at") @db.Timestamptz
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([destination, purpose])
+  @@index([userId])
+  @@map("otp_codes")
+}
+
+/// Choix de notifications par utilisateur et par type
+/// (favorite_on_duty, product_alert, report_update, availability_reminder…).
+model NotificationPreference {
+  userId       String  @map("user_id") @db.Uuid
+  user         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String  @db.VarChar(50)
+  pushEnabled  Boolean @default(true) @map("push_enabled")
+  smsEnabled   Boolean @default(false) @map("sms_enabled")
+  emailEnabled Boolean @default(true) @map("email_enabled")
+
+  @@id([userId, type])
+  @@map("notification_preferences")
+}
+
+/// Abonnements Web Push de la PWA (supprimés après 3 échecs consécutifs).
+model PushSubscription {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// URL du service push du navigateur
+  endpoint      String    @unique
+  p256dhKey     String    @map("p256dh_key") @db.VarChar(255)
+  authKey       String    @map("auth_key") @db.VarChar(255)
+  userAgent     String?   @map("user_agent")
+  lastSuccessAt DateTime? @map("last_success_at") @db.Timestamptz
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+// ===========================================================================
+// Domaine 2 — Géographie
+// ===========================================================================
+
+/// Régions administratives (Dakar, Thiès…).
+model Region {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// ISO 3166 (prépare l'expansion)
+  countryCode String     @default("SN") @map("country_code") @db.Char(2)
+  name        String     @db.VarChar(100)
+  slug        String     @unique @db.VarChar(120)
+  communes    Commune[]
+  dutyZones   DutyZone[]
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("regions")
+}
+
+/// Communes (Dakar-Plateau, Grand Yoff…).
+model Commune {
+  id            String                                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  regionId      String                                        @map("region_id") @db.Uuid
+  region        Region                                        @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  name          String                                        @db.VarChar(100)
+  slug          String                                        @unique @db.VarChar(120)
+  /// Contour facultatif
+  boundary      Unsupported("geography(MultiPolygon, 4326)")?
+  neighborhoods Neighborhood[]
+  dutyZones     DutyZoneCommune[]
+  pharmacies    Pharmacy[]
+  createdAt     DateTime                                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime                                      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([regionId])
+  @@map("communes")
+}
+
+/// Quartiers (Sacré-Cœur, Liberté 6…).
+model Neighborhood {
+  id         String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  communeId  String                                @map("commune_id") @db.Uuid
+  commune    Commune                               @relation(fields: [communeId], references: [id], onDelete: Restrict)
+  name       String                                @db.VarChar(100)
+  /// Point utilisé quand l'utilisateur refuse le GPS (RG-18)
+  center     Unsupported("geography(Point, 4326)")
+  users      User[]
+  pharmacies Pharmacy[]
+  createdAt  DateTime                              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([communeId])
+  @@map("neighborhoods")
+}
+
+/// Zones de garde.
+model DutyZone {
+  id         String                                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  regionId   String                                        @map("region_id") @db.Uuid
+  region     Region                                        @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  name       String                                        @db.VarChar(100)
+  boundary   Unsupported("geography(MultiPolygon, 4326)")?
+  isActive   Boolean                                       @default(true) @map("is_active")
+  communes   DutyZoneCommune[]
+  pharmacies Pharmacy[]
+  dutyShifts DutyShift[]
+  createdAt  DateTime                                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime                                      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([regionId])
+  @@map("duty_zones")
+}
+
+/// Communes couvertes par une zone de garde.
+model DutyZoneCommune {
+  dutyZoneId String   @map("duty_zone_id") @db.Uuid
+  dutyZone   DutyZone @relation(fields: [dutyZoneId], references: [id], onDelete: Cascade)
+  communeId  String   @map("commune_id") @db.Uuid
+  commune    Commune  @relation(fields: [communeId], references: [id], onDelete: Cascade)
+
+  @@id([dutyZoneId, communeId])
+  @@index([communeId])
+  @@map("duty_zone_communes")
+}
+
+// ===========================================================================
+// Domaine 3 — Pharmacies
+// ===========================================================================
+
+/// Fiche officine (soft delete via deleted_at).
+model Pharmacy {
+  id                  String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Nom commercial
+  name                String                                @db.VarChar(150)
+  /// URL publique /pharmacie/{slug}
+  slug                String                                @unique @db.VarChar(180)
+  description         String?                               @db.VarChar(300)
+  /// N° d'autorisation d'ouverture
+  licenseNumber       String?                               @unique @map("license_number") @db.VarChar(80)
+  status              PharmacyStatus                        @default(draft)
+  /// Motif de rejet ou de suspension
+  statusReason        String?                               @map("status_reason")
+  verifiedAt          DateTime?                             @map("verified_at") @db.Timestamptz
+  verifiedById        String?                               @map("verified_by") @db.Uuid
+  verifiedBy          User?                                 @relation("PharmacyVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  addressLine         String                                @map("address_line") @db.VarChar(255)
+  /// Repère (« face mosquée… »)
+  landmark            String?                               @db.VarChar(255)
+  neighborhoodId      String?                               @map("neighborhood_id") @db.Uuid
+  neighborhood        Neighborhood?                         @relation(fields: [neighborhoodId], references: [id], onDelete: SetNull)
+  communeId           String                                @map("commune_id") @db.Uuid
+  commune             Commune                               @relation(fields: [communeId], references: [id], onDelete: Restrict)
+  dutyZoneId          String?                               @map("duty_zone_id") @db.Uuid
+  dutyZone            DutyZone?                             @relation(fields: [dutyZoneId], references: [id], onDelete: SetNull)
+  location            Unsupported("geography(Point, 4326)")
+  phonePrimary        String                                @map("phone_primary") @db.VarChar(20)
+  phoneSecondary      String?                               @map("phone_secondary") @db.VarChar(20)
+  whatsapp            String?                               @db.VarChar(20)
+  email               String?                               @db.VarChar(255)
+  website             String?                               @db.VarChar(255)
+  /// Photo de façade
+  coverPhotoUrl       String?                               @map("cover_photo_url") @db.VarChar(500)
+  /// RG-04
+  is24h               Boolean                               @default(false) @map("is_24h")
+  /// RG-05
+  canSelfDeclareDuty  Boolean                               @default(false) @map("can_self_declare_duty")
+  /// Dénormalisé depuis subscriptions
+  currentPlanCode     String                                @default("free") @map("current_plan_code") @db.VarChar(30)
+  /// 0–100, recalculé toutes les heures (RG-17)
+  freshnessScore      Int?                                  @map("freshness_score") @db.SmallInt
+  /// 0–100
+  profileCompleteness Int                                   @default(0) @map("profile_completeness") @db.SmallInt
+  source              PharmacySource
+  /// Dernière action d'un membre
+  lastActivityAt      DateTime?                             @map("last_activity_at") @db.Timestamptz
+  deletedAt           DateTime?                             @map("deleted_at") @db.Timestamptz
+  createdAt           DateTime                              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  members            PharmacyMember[]
+  invitations        PharmacyInvitation[]
+  documents          PharmacyDocument[]
+  photos             PharmacyPhoto[]
+  services           PharmacyService[]
+  paymentMethods     PharmacyPaymentMethod[]
+  openingHours       OpeningHour[]
+  openingExceptions  OpeningException[]
+  dutyShifts         DutyShift[]
+  productSuggestions ProductSuggestion[]
+  products           PharmacyProduct[]
+  favorites          Favorite[]
+  reports            Report[]
+  events             PharmacyEvent[]
+  dailyStats         PharmacyDailyStat[]
+  subscriptions      Subscription[]
+  reservations       Reservation[]
+  conversations      Conversation[]
+
+  @@index([location], type: Gist)
+  @@index([communeId])
+  @@index([neighborhoodId])
+  @@index([dutyZoneId])
+  @@index([status])
+  @@map("pharmacies")
+}
+
+/// Rattachement utilisateur ↔ pharmacie. Un seul owner actif par pharmacie.
+model PharmacyMember {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId  String       @map("pharmacy_id") @db.Uuid
+  pharmacy    Pharmacy     @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  userId      String       @map("user_id") @db.Uuid
+  user        User         @relation("PharmacyMemberUser", fields: [userId], references: [id], onDelete: Restrict)
+  memberRole  MemberRole   @map("member_role")
+  status      MemberStatus @default(active)
+  invitedById String?      @map("invited_by") @db.Uuid
+  invitedBy   User?        @relation("PharmacyMemberInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  joinedAt    DateTime     @map("joined_at") @db.Timestamptz
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([pharmacyId, userId])
+  @@unique([pharmacyId], map: "pharmacy_members_one_active_owner", where: raw("member_role = 'owner' AND status = 'active'"))
+  @@index([userId])
+  @@map("pharmacy_members")
+}
+
+/// Invitations d'équipe en attente (7 jours).
+model PharmacyInvitation {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String     @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy   @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  invitedById  String     @map("invited_by") @db.Uuid
+  invitedBy    User       @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+  /// Téléphone ou e-mail invité
+  destination  String     @db.VarChar(255)
+  tokenHash    String     @unique @map("token_hash") @db.VarChar(255)
+  memberRole   MemberRole @default(staff) @map("member_role")
+  expiresAt    DateTime   @map("expires_at") @db.Timestamptz
+  acceptedAt   DateTime?  @map("accepted_at") @db.Timestamptz
+  acceptedById String?    @map("accepted_by") @db.Uuid
+  acceptedBy   User?      @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([pharmacyId])
+  @@map("pharmacy_invitations")
+}
+
+/// Justificatifs légaux (stockage objet privé, 5 Mo max).
+model PharmacyDocument {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String         @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy       @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  uploadedById String         @map("uploaded_by") @db.Uuid
+  uploadedBy   User           @relation("DocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  type         DocumentType
+  /// Clé dans le stockage objet privé
+  fileKey      String         @map("file_key") @db.VarChar(500)
+  fileName     String         @map("file_name") @db.VarChar(255)
+  /// PDF, JPEG, PNG
+  mimeType     String         @map("mime_type") @db.VarChar(100)
+  sizeBytes    Int            @map("size_bytes")
+  status       DocumentStatus @default(pending)
+  reviewNote   String?        @map("review_note")
+  reviewedById String?        @map("reviewed_by") @db.Uuid
+  reviewedBy   User?          @relation("DocumentReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?      @map("reviewed_at") @db.Timestamptz
+  /// Date d'expiration du document
+  expiresOn    DateTime?      @map("expires_on") @db.Date
+  dutyShifts   DutyShift[]
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([pharmacyId])
+  @@index([status])
+  @@map("pharmacy_documents")
+}
+
+/// Photos publiques (WebP redimensionnées, 5 max).
+model PharmacyPhoto {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  pharmacy   Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  url        String   @db.VarChar(500)
+  /// Ordre d'affichage
+  position   Int      @db.SmallInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([pharmacyId, position])
+  @@map("pharmacy_photos")
+}
+
+/// Référentiel des services (glycémie, tension, vaccination…).
+model Service {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Ex. blood_pressure
+  code       String            @unique @db.VarChar(50)
+  label      String            @db.VarChar(100)
+  icon       String?           @db.VarChar(50)
+  isActive   Boolean           @default(true) @map("is_active")
+  position   Int               @db.SmallInt
+  pharmacies PharmacyService[]
+
+  @@map("services")
+}
+
+model PharmacyService {
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  pharmacy   Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  serviceId  String   @map("service_id") @db.Uuid
+  service    Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@id([pharmacyId, serviceId])
+  @@index([serviceId])
+  @@map("pharmacy_services")
+}
+
+/// Référentiel (espèces, Wave, Orange Money, Free Money, carte, IPM).
+model PaymentMethod {
+  id         String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String                  @unique @db.VarChar(50)
+  label      String                  @db.VarChar(100)
+  icon       String?                 @db.VarChar(50)
+  isActive   Boolean                 @default(true) @map("is_active")
+  pharmacies PharmacyPaymentMethod[]
+
+  @@map("payment_methods")
+}
+
+model PharmacyPaymentMethod {
+  pharmacyId      String        @map("pharmacy_id") @db.Uuid
+  pharmacy        Pharmacy      @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  paymentMethodId String        @map("payment_method_id") @db.Uuid
+  paymentMethod   PaymentMethod @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+
+  @@id([pharmacyId, paymentMethodId])
+  @@index([paymentMethodId])
+  @@map("pharmacy_payment_methods")
+}
+
+// ===========================================================================
+// Domaine 4 — Horaires et gardes
+// ===========================================================================
+
+/// Horaires hebdomadaires, une ligne par plage. Un jour sans ligne = fermé.
+/// Si closes_at < opens_at, la plage finit le lendemain (RG-02).
+model OpeningHour {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  pharmacy   Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  /// 1 = lundi (ISO 8601) … 7 = dimanche
+  dayOfWeek  Int      @map("day_of_week") @db.SmallInt
+  opensAt    DateTime @map("opens_at") @db.Time(0)
+  closesAt   DateTime @map("closes_at") @db.Time(0)
+  /// 1 à 3
+  slotIndex  Int      @map("slot_index") @db.SmallInt
+
+  @@unique([pharmacyId, dayOfWeek, slotIndex])
+  @@map("opening_hours")
+}
+
+/// Fermetures et horaires exceptionnels.
+model OpeningException {
+  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String               @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy             @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  startDate    DateTime             @map("start_date") @db.Date
+  endDate      DateTime             @map("end_date") @db.Date
+  type         OpeningExceptionType
+  /// Ex. [{"opens":"09:00","closes":"13:00"}] si special_hours
+  slots        Json?                @db.JsonB
+  /// Affiché sur la fiche
+  publicReason String?              @map("public_reason") @db.VarChar(150)
+  createdById  String               @map("created_by") @db.Uuid
+  createdBy    User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([pharmacyId, startDate, endDate])
+  @@map("opening_exceptions")
+}
+
+/// Jours fériés (Tabaski, Korité, Magal, 4 avril…).
+model PublicHoliday {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  countryCode String   @default("SN") @map("country_code") @db.Char(2)
+  date        DateTime @db.Date
+  name        String   @db.VarChar(100)
+  /// Vrai pour les fêtes lunaires non confirmées
+  isEstimated Boolean  @default(false) @map("is_estimated")
+
+  @@unique([countryCode, date])
+  @@map("public_holidays")
+}
+
+/// Gardes. Index GiST sur tstzrange(starts_at, ends_at) ajouté dans la migration.
+model DutyShift {
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String            @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy          @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  dutyZoneId   String?           @map("duty_zone_id") @db.Uuid
+  dutyZone     DutyZone?         @relation(fields: [dutyZoneId], references: [id], onDelete: SetNull)
+  startsAt     DateTime          @map("starts_at") @db.Timestamptz
+  endsAt       DateTime          @map("ends_at") @db.Timestamptz
+  type         DutyShiftType
+  status       DutyShiftStatus
+  source       DutyShiftSource
+  declaredById String?           @map("declared_by") @db.Uuid
+  declaredBy   User?             @relation("DutyShiftDeclaredBy", fields: [declaredById], references: [id], onDelete: SetNull)
+  reviewedById String?           @map("reviewed_by") @db.Uuid
+  reviewedBy   User?             @relation("DutyShiftReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewNote   String?           @map("review_note")
+  /// Planning officiel joint
+  documentId   String?           @map("document_id") @db.Uuid
+  document     PharmacyDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([startsAt, endsAt])
+  @@index([pharmacyId])
+  @@map("duty_shifts")
+}
+
+// ===========================================================================
+// Domaine 5 — Produits et disponibilité
+// ===========================================================================
+
+/// Arborescence à 2 niveaux (parent NULL = catégorie racine).
+model ProductCategory {
+  id       String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  parentId String?           @map("parent_id") @db.Uuid
+  parent   ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children ProductCategory[] @relation("CategoryTree")
+  name     String            @db.VarChar(100)
+  slug     String            @unique @db.VarChar(120)
+  position Int               @db.SmallInt
+  products Product[]
+
+  @@index([parentId])
+  @@map("product_categories")
+}
+
+/// Catalogue de référence : une ligne par présentation
+/// (nom + dosage + forme + conditionnement).
+/// search_vector est tenu à jour par un déclencheur (nom + DCI + synonymes).
+model Product {
+  id                   String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId           String?                  @map("category_id") @db.Uuid
+  category             ProductCategory?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  /// Nom commercial (ex. Doliprane)
+  brandName            String                   @map("brand_name") @db.VarChar(150)
+  /// DCI / molécule (ex. Paracétamol)
+  innName              String?                  @map("inn_name") @db.VarChar(150)
+  /// Dosage (ex. 500 mg)
+  strength             String?                  @db.VarChar(60)
+  form                 ProductForm
+  /// Ex. Boîte de 16 comprimés
+  packaging            String?                  @db.VarChar(100)
+  /// Laboratoire
+  manufacturer         String?                  @db.VarChar(150)
+  cipCode              String?                  @unique @map("cip_code") @db.VarChar(20)
+  eanCode              String?                  @unique @map("ean_code") @db.VarChar(20)
+  productType          ProductType              @map("product_type")
+  /// RG-13
+  requiresPrescription Boolean                  @default(false) @map("requires_prescription")
+  imageUrl             String?                  @map("image_url") @db.VarChar(500)
+  status               ProductStatus            @default(active)
+  /// Produit cible après fusion
+  mergedIntoId         String?                  @map("merged_into_id") @db.Uuid
+  mergedInto           Product?                 @relation("ProductMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom           Product[]                @relation("ProductMerge")
+  searchVector         Unsupported("tsvector")? @map("search_vector")
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  synonyms          ProductSynonym[]
+  suggestionsLinked ProductSuggestion[]
+  pharmacyProducts  PharmacyProduct[]
+  reports           Report[]
+  searchLogs        SearchLog[]
+  alerts            ProductAlert[]
+  pharmacyEvents    PharmacyEvent[]
+  reservations      Reservation[]
+
+  @@index([searchVector], type: Gin)
+  @@index([brandName(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_brand_name_trgm_idx")
+  @@index([innName(ops: raw("gin_trgm_ops"))], type: Gin, map: "products_inn_name_trgm_idx")
+  @@index([categoryId])
+  @@map("products")
+}
+
+/// Noms alternatifs et fautes fréquentes (RG-20), ex. « doli ».
+model ProductSynonym {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  term      String  @db.VarChar(150)
+
+  @@unique([productId, term])
+  @@index([term(ops: raw("gin_trgm_ops"))], type: Gin, map: "product_synonyms_term_trgm_idx")
+  @@map("product_synonyms")
+}
+
+/// Produits proposés par pharmaciens ou patients.
+model ProductSuggestion {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  suggestedById      String           @map("suggested_by") @db.Uuid
+  suggestedBy        User             @relation("SuggestionSuggestedBy", fields: [suggestedById], references: [id], onDelete: Restrict)
+  /// Si proposé par un pharmacien
+  pharmacyId         String?          @map("pharmacy_id") @db.Uuid
+  pharmacy           Pharmacy?        @relation(fields: [pharmacyId], references: [id], onDelete: SetNull)
+  brandName          String           @map("brand_name") @db.VarChar(150)
+  innName            String?          @map("inn_name") @db.VarChar(150)
+  strength           String?          @db.VarChar(60)
+  form               String?          @db.VarChar(60)
+  manufacturer       String?          @db.VarChar(150)
+  /// Photo de la boîte
+  photoUrl           String?          @map("photo_url") @db.VarChar(500)
+  status             SuggestionStatus @default(pending)
+  /// Produit créé ou associé
+  resultingProductId String?          @map("resulting_product_id") @db.Uuid
+  resultingProduct   Product?         @relation(fields: [resultingProductId], references: [id], onDelete: SetNull)
+  reviewedById       String?          @map("reviewed_by") @db.Uuid
+  reviewedBy         User?            @relation("SuggestionReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewNote         String?          @map("review_note")
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([status])
+  @@map("product_suggestions")
+}
+
+/// Disponibilité déclarée (table centrale du produit).
+model PharmacyProduct {
+  id           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId   String                @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy              @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  productId    String                @map("product_id") @db.Uuid
+  product      Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  /// RG-08
+  availability Availability
+  /// Dernière mise à jour ou confirmation ; base du calcul de fraîcheur (RG-09)
+  confirmedAt  DateTime              @map("confirmed_at") @db.Timestamptz
+  updatedById  String                @map("updated_by") @db.Uuid
+  updatedBy    User                  @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updateSource AvailabilitySource    @map("update_source")
+  /// Prévu V3, non affiché au MVP
+  priceXof     Int?                  @map("price_xof")
+  /// Prévu V2 (gestion de stock), non affiché
+  quantity     Int?
+  history      AvailabilityHistory[]
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([pharmacyId, productId])
+  @@index([productId, availability, confirmedAt])
+  @@map("pharmacy_products")
+}
+
+/// Historique des changements de disponibilité (statistiques et litiges).
+model AvailabilityHistory {
+  id                BigInt             @id @default(autoincrement())
+  pharmacyProductId String             @map("pharmacy_product_id") @db.Uuid
+  pharmacyProduct   PharmacyProduct    @relation(fields: [pharmacyProductId], references: [id], onDelete: Cascade)
+  oldAvailability   Availability?      @map("old_availability")
+  newAvailability   Availability       @map("new_availability")
+  changedById       String             @map("changed_by") @db.Uuid
+  changedBy         User               @relation(fields: [changedById], references: [id], onDelete: Restrict)
+  source            AvailabilitySource
+  changedAt         DateTime           @default(now()) @map("changed_at") @db.Timestamptz
+
+  @@index([pharmacyProductId, changedAt])
+  @@map("availability_history")
+}
+
+// ===========================================================================
+// Domaine 6 — Patient
+// ===========================================================================
+
+model Favorite {
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pharmacyId   String   @map("pharmacy_id") @db.Uuid
+  pharmacy     Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  /// Notification la veille d'une garde
+  notifyOnDuty Boolean  @default(false) @map("notify_on_duty")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, pharmacyId])
+  @@index([pharmacyId])
+  @@map("favorites")
+}
+
+/// Signalements.
+model Report {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId         String         @map("pharmacy_id") @db.Uuid
+  pharmacy           Pharmacy       @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  reporterId         String         @map("reporter_id") @db.Uuid
+  reporter           User           @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  reason             ReportReason
+  /// Si reason = wrong_availability
+  productId          String?        @map("product_id") @db.Uuid
+  product            Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+  comment            String?        @db.VarChar(500)
+  photoUrl           String?        @map("photo_url") @db.VarChar(500)
+  status             ReportStatus   @default(received)
+  /// RG-15
+  priority           ReportPriority @default(normal)
+  handledById        String?        @map("handled_by") @db.Uuid
+  handledBy          User?          @relation("ReportHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+  resolutionNote     String?        @map("resolution_note")
+  /// Réponse visible par l'auteur
+  pharmacistResponse String?        @map("pharmacist_response")
+  resolvedAt         DateTime?      @map("resolved_at") @db.Timestamptz
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([pharmacyId, status])
+  @@index([status, priority])
+  @@map("reports")
+}
+
+/// Recherches (historique patient et statistiques). À partitionner par mois.
+model SearchLog {
+  id                BigInt                                 @id @default(autoincrement())
+  /// NULL pour un visiteur
+  userId            String?                                @map("user_id") @db.Uuid
+  user              User?                                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  /// Identifiant d'appareil aléatoire (visiteur)
+  anonymousId       String?                                @map("anonymous_id") @db.Uuid
+  searchType        SearchType                             @map("search_type")
+  /// Texte saisi
+  query             String                                 @db.VarChar(200)
+  /// Produit choisi
+  productId         String?                                @map("product_id") @db.Uuid
+  product           Product?                               @relation(fields: [productId], references: [id], onDelete: SetNull)
+  /// Arrondie à 100 m
+  location          Unsupported("geography(Point, 4326)")?
+  radiusKm          Int?                                   @map("radius_km") @db.SmallInt
+  /// 0 = demande non couverte
+  resultsCount      Int                                    @map("results_count")
+  /// Effacement par l'utilisateur
+  hiddenFromHistory Boolean                                @default(false) @map("hidden_from_history")
+  createdAt         DateTime                               @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("search_logs")
+}
+
+/// Alertes de disponibilité produit (V2). Max 1 notification / 24 h, 30 jours.
+model ProductAlert {
+  id             String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String                                @map("user_id") @db.Uuid
+  user           User                                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId      String                                @map("product_id") @db.Uuid
+  product        Product                               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  center         Unsupported("geography(Point, 4326)")
+  radiusKm       Int                                   @map("radius_km") @db.SmallInt
+  status         ProductAlertStatus
+  lastNotifiedAt DateTime?                             @map("last_notified_at") @db.Timestamptz
+  expiresAt      DateTime                              @map("expires_at") @db.Timestamptz
+  createdAt      DateTime                              @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([productId, status])
+  @@index([userId])
+  @@map("product_alerts")
+}
+
+// ===========================================================================
+// Domaine 7 — Notifications et statistiques
+// ===========================================================================
+
+model Notification {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String    @db.VarChar(50)
+  title        String    @db.VarChar(150)
+  body         String    @db.VarChar(500)
+  /// Ex. {"pharmacy_id":"…"} pour le lien profond
+  data         Json?     @db.JsonB
+  /// Ex. {push,email}
+  channelsSent String[]  @map("channels_sent") @db.VarChar(50)
+  readAt       DateTime? @map("read_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Événements bruts (vue fiche, appel, itinéraire…). À partitionner par mois,
+/// conservés 13 mois.
+model PharmacyEvent {
+  id          BigInt            @id @default(autoincrement())
+  pharmacyId  String            @map("pharmacy_id") @db.Uuid
+  pharmacy    Pharmacy          @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  eventType   PharmacyEventType @map("event_type")
+  /// Pour les impressions produit
+  productId   String?           @map("product_id") @db.Uuid
+  product     Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  userId      String?           @map("user_id") @db.Uuid
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  anonymousId String?           @map("anonymous_id") @db.Uuid
+  platform    Platform
+  occurredAt  DateTime          @default(now()) @map("occurred_at") @db.Timestamptz
+
+  @@index([pharmacyId, occurredAt])
+  @@index([occurredAt])
+  @@map("pharmacy_events")
+}
+
+/// Agrégats quotidiens calculés chaque nuit (PHA-07, ADM-01).
+model PharmacyDailyStat {
+  pharmacyId         String   @map("pharmacy_id") @db.Uuid
+  pharmacy           Pharmacy @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  date               DateTime @db.Date
+  profileViews       Int      @default(0) @map("profile_views")
+  callClicks         Int      @default(0) @map("call_clicks")
+  whatsappClicks     Int      @default(0) @map("whatsapp_clicks")
+  directionsClicks   Int      @default(0) @map("directions_clicks")
+  favoriteAdds       Int      @default(0) @map("favorite_adds")
+  productImpressions Int      @default(0) @map("product_impressions")
+
+  @@id([pharmacyId, date])
+  @@map("pharmacy_daily_stats")
+}
+
+// ===========================================================================
+// Domaine 8 — Abonnements, réservations et messagerie
+// ===========================================================================
+
+/// Offres Free, Pro, Business.
+model Plan {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// free, pro, business
+  code            String         @unique @db.VarChar(30)
+  name            String         @db.VarChar(60)
+  description     String?
+  /// À fixer après étude de marché
+  monthlyPriceXof Int            @default(0) @map("monthly_price_xof")
+  yearlyPriceXof  Int?           @map("yearly_price_xof")
+  /// Ex. {"max_members":3,"stats_history_days":365,"csv_import":true,"reservations":true}
+  features        Json           @db.JsonB
+  /// Visible dans le comparatif
+  isPublic        Boolean        @default(true) @map("is_public")
+  position        Int            @db.SmallInt
+  subscriptions   Subscription[]
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("plans")
+}
+
+/// Un seul abonnement trial ou active par pharmacie.
+model Subscription {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pharmacyId    String             @map("pharmacy_id") @db.Uuid
+  pharmacy      Pharmacy           @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  planId        String             @map("plan_id") @db.Uuid
+  plan          Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  status        SubscriptionStatus
+  billingCycle  BillingCycle       @map("billing_cycle")
+  startsAt      DateTime           @map("starts_at") @db.Timestamptz
+  /// NULL = sans fin (Free)
+  endsAt        DateTime?          @map("ends_at") @db.Timestamptz
+  trialEndsAt   DateTime?          @map("trial_ends_at") @db.Timestamptz
+  cancelledAt   DateTime?          @map("cancelled_at") @db.Timestamptz
+  /// Admin (activation manuelle au MVP)
+  activatedById String?            @map("activated_by") @db.Uuid
+  activatedBy   User?              @relation(fields: [activatedById], references: [id], onDelete: SetNull)
+  notes         String?
+  invoices      Invoice[]
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([pharmacyId], map: "subscriptions_one_current_per_pharmacy", where: raw("status = 'trial' OR status = 'active'"))
+  @@index([pharmacyId])
+  @@map("subscriptions")
+}
+
+/// Factures (V2).
+model Invoice {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subscriptionId String        @map("subscription_id") @db.Uuid
+  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  /// Ex. PM-2027-000123
+  number         String        @unique @db.VarChar(30)
+  amountXof      Int           @map("amount_xof")
+  periodStart    DateTime      @map("period_start") @db.Date
+  periodEnd      DateTime      @map("period_end") @db.Date
+  status         InvoiceStatus
+  issuedAt       DateTime?     @map("issued_at") @db.Timestamptz
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz
+  pdfKey         String?       @map("pdf_key") @db.VarChar(500)
+  payments       Payment[]
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([subscriptionId])
+  @@map("invoices")
+}
+
+/// Paiements (V2).
+model Payment {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId         String          @map("invoice_id") @db.Uuid
+  invoice           Invoice         @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  provider          PaymentProvider
+  /// Identifiant de transaction
+  providerReference String?         @unique @map("provider_reference") @db.VarChar(120)
+  amountXof         Int             @map("amount_xof")
+  status            PaymentStatus
+  /// Réponse du prestataire
+  rawPayload        Json?           @map("raw_payload") @db.JsonB
+  paidAt            DateTime?       @map("paid_at") @db.Timestamptz
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+/// Réservations (V2). Réponse sous 30 min.
+model Reservation {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Patient
+  userId           String            @map("user_id") @db.Uuid
+  user             User              @relation("ReservationUser", fields: [userId], references: [id], onDelete: Restrict)
+  pharmacyId       String            @map("pharmacy_id") @db.Uuid
+  pharmacy         Pharmacy          @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  productId        String            @map("product_id") @db.Uuid
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity         Int               @default(1) @db.SmallInt
+  patientMessage   String?           @map("patient_message") @db.VarChar(300)
+  status           ReservationStatus
+  rejectionReason  String?           @map("rejection_reason") @db.VarChar(200)
+  responseDeadline DateTime          @map("response_deadline") @db.Timestamptz
+  /// Fixé à l'acceptation
+  pickupDeadline   DateTime?         @map("pickup_deadline") @db.Timestamptz
+  respondedById    String?           @map("responded_by") @db.Uuid
+  respondedBy      User?             @relation("ReservationRespondedBy", fields: [respondedById], references: [id], onDelete: SetNull)
+  respondedAt      DateTime?         @map("responded_at") @db.Timestamptz
+  conversations    Conversation[]
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([pharmacyId, status])
+  @@index([userId])
+  @@map("reservations")
+}
+
+/// Conversations patient ↔ pharmacie (V2).
+model Conversation {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Patient
+  userId        String             @map("user_id") @db.Uuid
+  user          User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  pharmacyId    String             @map("pharmacy_id") @db.Uuid
+  pharmacy      Pharmacy           @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  reservationId String?            @map("reservation_id") @db.Uuid
+  reservation   Reservation?       @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  lastMessageAt DateTime?          @map("last_message_at") @db.Timestamptz
+  status        ConversationStatus
+  messages      Message[]
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([userId, pharmacyId])
+  @@index([pharmacyId])
+  @@map("conversations")
+}
+
+/// Messages (V2). 1 000 caractères max ; chiffré au repos.
+model Message {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String       @map("conversation_id") @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String       @map("sender_id") @db.Uuid
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  body           String
+  attachmentKey  String?      @map("attachment_key") @db.VarChar(500)
+  readAt         DateTime?    @map("read_at") @db.Timestamptz
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ===========================================================================
+// Domaine 9 — Administration
+// ===========================================================================
+
+/// Journal d'activité (ADM-13), en ajout seul.
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  /// NULL = action système
+  actorId    String?  @map("actor_id") @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  /// Ex. pharmacy.verified, user.suspended
+  action     String   @db.VarChar(80)
+  /// Ex. pharmacy
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String?  @map("entity_id") @db.Uuid
+  before     Json?    @db.JsonB
+  after      Json?    @db.JsonB
+  ipAddress  String?  @map("ip_address") @db.Inet
+  userAgent  String?  @map("user_agent")
+  occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([occurredAt])
+  @@map("audit_logs")
+}
+
+/// Paramètres globaux (ADM-12), ex. availability_ttl_hours, default_radius_km.
+model Setting {
+  key         String   @id @db.VarChar(80)
+  value       Json     @db.JsonB
+  description String?  @db.VarChar(255)
+  updatedById String?  @map("updated_by") @db.Uuid
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("settings")
+}
+
+/// Pages statiques et FAQ (cgu, confidentialite…). Une nouvelle version des
+/// CGU impose une réacceptation.
+model ContentPage {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug         String    @db.VarChar(120)
+  locale       String    @default("fr") @db.VarChar(5)
+  title        String    @db.VarChar(200)
+  bodyMarkdown String    @map("body_markdown")
+  version      String    @db.VarChar(20)
+  isPublished  Boolean   @default(false) @map("is_published")
+  publishedAt  DateTime? @map("published_at") @db.Timestamptz
+  updatedById  String?   @map("updated_by") @db.Uuid
+  updatedBy    User?     @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([slug, locale])
+  @@map("content_pages")
+}
+
+/// Bandeaux d'information.
+model Announcement {
+  id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  audience    AnnouncementAudience
+  message     String               @db.VarChar(300)
+  level       AnnouncementLevel
+  linkUrl     String?              @map("link_url") @db.VarChar(500)
+  startsAt    DateTime             @map("starts_at") @db.Timestamptz
+  endsAt      DateTime?            @map("ends_at") @db.Timestamptz
+  createdById String               @map("created_by") @db.Uuid
+  createdBy   User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([startsAt, endsAt])
+  @@map("announcements")
+}

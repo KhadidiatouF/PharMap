@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr" data-type="software" data-radius="soft" data-ground="sand" data-buttons="pill" data-motion>
+  <head>
+    <meta charset="utf-8" />
+    <title>PharMaps : pharmacies ouvertes et de garde au Sénégal</title>
+    <meta
+      name="description"
+      content="Trouvez une pharmacie ouverte ou de garde près de vous et vérifiez la disponibilité déclarée de vos médicaments."
+    />
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PharMaps : pharmacies ouvertes et de garde au Sénégal" />
+    <meta property="og:description" content="La carte des pharmacies ouvertes, des gardes de la nuit et des médicaments déclarés en stock." />
+    <meta property="og:image" content="/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#f8efe2" />
+    <!-- <link rel="canonical" href="https://[domaine de PharMaps]/"> : à ajouter quand le domaine sera connu -->
+    <meta name="site-kind" content="software" />
+    <meta name="page-type" content="software" />
+
+    <!-- Kit design-taste-frontend (public/assets) : système, cartes, mouvement, fonds, mise en page -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" data-beasties-skip href="assets/system.css" />
+    <link rel="stylesheet" data-beasties-skip href="assets/ui/cards.css" />
+    <link rel="stylesheet" data-beasties-skip href="assets/motion/motion.css" />
+    <link rel="stylesheet" data-beasties-skip href="assets/backgrounds/backgrounds.css" />
+    <link rel="stylesheet" data-beasties-skip href="assets/layout/layout.css" />
+    <link rel="stylesheet" data-beasties-skip href="assets/icons/icon.css" />
+    <!-- Charte PharMaps (vert #046c4e) sur un fond crème chaud, inspiré de la référence Sunu Syndic ; police Geist -->
+    <style>
+      :root {
+        --p-bg: #f8efe2; --p-surface: #f1e2cc; --p-ink: #2b1d14; --p-muted: #6b5443;
+        --p-accent: #046c4e; --p-accent-ink: #ffffff; --p-action: #046c4e; --p-action-ink: #ffffff;
+        --p-inv-bg: #0f3b2e; --p-inv-surface: #164a3a; --p-inv-ink: #fbf4ea; --p-inv-muted: #c9d8cf;
+        --p-inv-accent: #f2c38b; --p-inv-accent-ink: #0f3b2e; --p-inv-action: #fbf4ea; --p-inv-action-ink: #0f3b2e;
+        --font-display: "Geist", system-ui, sans-serif;
+        --font-text: "Geist", system-ui, sans-serif;
+        --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+        --display-weight: 500;
+        --display-tracking: -0.035em;
+        --display-tracking-xl: -0.045em;
+      }
+    </style>
+    <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+    <script src="assets/backgrounds/backgrounds.js"></script>
+    <script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+    <link rel="modulepreload" href="assets/moments/moments.js" />
+    <link rel="modulepreload" href="assets/moments/lib.js" />
+    <link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js" />
+  </head>
+  <body>
+    <app-root></app-root>
+    <!-- Barre d'action sur téléphone (kit design-taste-frontend) : enfant direct de body, hors d'Angular -->
+    <nav class="actionbar" aria-label="Actions rapides">
+      <a class="btn btn--primary" href="/carte">Trouver une pharmacie</a>
+    </nav>
+    <noscript>Activez JavaScript pour utiliser PharMaps.</noscript>
+  </body>
+</html>

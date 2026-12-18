@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Variables d'environnement (garder .env.example)
+.env
+.env.*
+!.env.example
+
+# Client Prisma généré (recréé par `prisma generate`)
+/src/generated/prisma
